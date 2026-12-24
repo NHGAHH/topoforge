@@ -2,8 +2,8 @@
 
 use topoforge_core::{
     diff_topologies as core_diff, discover as core_discover, discover_default, export_topology,
-    generate_synthetic_campus, DiscoverOptions, ExportFormat, NetworkSnapshot, ScopeFilter,
-    TopologyResult,
+    generate_synthetic_campus, trace_blast_radius as core_blast, DiscoverOptions, ExportFormat,
+    NetworkSnapshot, ScopeFilter, TopologyResult,
 };
 use topoforge_parsers::{parse_bundle, RawDeviceInput};
 use wasm_bindgen::prelude::*;
@@ -92,5 +92,21 @@ pub fn generate_demo_snapshot_json(device_count: usize, seed: u32) -> Result<Str
     }
     let snap = generate_synthetic_campus(device_count, seed as u64);
     serde_json::to_string_pretty(&snap)
+        .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+}
+
+/// 分析单台设备失效后的故障爆炸半径与 SPOF 状态
+#[wasm_bindgen]
+pub fn trace_blast_radius_json(
+    snapshot_json: &str,
+    device_id: &str,
+    hops: usize,
+) -> Result<String, JsValue> {
+    let snapshot: NetworkSnapshot = serde_json::from_str(snapshot_json)
+        .map_err(|e| JsValue::from_str(&format!("snapshot JSON error: {e}")))?;
+    let result = discover_default(&snapshot);
+    let report = core_blast(&result, device_id, Some(hops))
+        .ok_or_else(|| JsValue::from_str(&format!("device not found: {device_id}")))?;
+    serde_json::to_string_pretty(&report)
         .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
 }

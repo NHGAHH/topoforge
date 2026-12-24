@@ -15,4 +15,5 @@ build/
 *.egg-info/
 .DS_Store
 .idea/
+.openidea/
 .vscode/

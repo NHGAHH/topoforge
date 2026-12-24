@@ -1,17 +1,44 @@
 # topoforge
 
-[English](./README.md) | [简体中文](./README_zh.md) · [概要设计与图谱](./docs/DESIGN_zh.md)
+<p align="center">
+  <img src="./docs/assets/social-preview.png" alt="topoforge — Rust 确定性多源网络拓扑自动发现引擎" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/NHGAHH/topoforge/actions/workflows/ci.yml"><img src="https://github.com/NHGAHH/topoforge/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/rust-stable-orange.svg" alt="Rust" />
+  <img src="https://img.shields.io/badge/MCP-Ready-22d3ee.svg" alt="MCP Ready" />
+  <a href="https://nhgahh.github.io/topoforge/"><img src="https://img.shields.io/badge/WASM-Live%20Playground-10b981.svg" alt="WASM Playground" /></a>
+</p>
+
+[English](./README.md) | [简体中文](./README_zh.md) · [概要设计与图谱](./docs/DESIGN_zh.md) · [在线 WASM Playground](https://nhgahh.github.io/topoforge/)
 
 **用 Rust 编写的确定性、输入顺序无关、多源融合、AI 原生的网络拓扑自动发现引擎。**
 
+> **1 秒在线体验（零安装、零后端、数据不出浏览器）**：直接打开 [**Live WASM Playground**](https://nhgahh.github.io/topoforge/)，一键解析三厂商 CLI 文本、交互式查看置信度拓扑图、点击节点分析故障爆炸半径并查看 `ProbePlan` 补采建议。
+
 `topoforge` 支持从标准化快照 JSON 或多厂商原始 CLI 回显（H3C Comware、Huawei VRP、Cisco IOS/IOS-XE）纯内存推导 L2/L3/LAG/AP 网络拓扑。与脆弱的旧脚本或易产生幻觉的 LLM 猜边不同，`topoforge` 坚持将核心图推断保持为 **100% 确定性计算**，并原生提供**完整证据链、置信度评分、最小补采计划 `ProbePlan`、拓扑差异分析 `TopologyDiff`、架构健康体检、面向大模型的极省 Token `llm-compact` 摘要，以及内置 stdio MCP Server**。
+
+---
+
+## 为什么选择 `topoforge`？
+
+| 维度 | 传统重型网管 | 直接让 LLM 猜拓扑 | `topoforge` |
+|---|---|---|---|
+| **确定性与防幻觉** | 依赖遍历顺序的启发式脚本 | 非确定性，易编造假链路 | **100% 确定性，输出逐字节一致** |
+| **部署体积** | 依赖 PG / Mongo / Redis | 需上传配置至外部 API | **单二进制 / 纯 WASM（零数据库）** |
+| **速度（1,000 台设备）** | 秒级到分钟级 | 慢且消耗海量 Token | **中位数 ~30 ms（纯内存）** |
+| **缺失 LLDP / 透明交换机** | 盲猜直连或静默丢边 | 幻觉补边 | **显式输出 `Ambiguity` + 最小 `ProbePlan`** |
+| **AI Agent 集成** | 臃肿画布 JSON | 人工粘贴 Prompt | **内置 stdio MCP + `llm-compact` 摘要** |
+| **跨平台复用** | 仅服务端 | 仅云端 | **CLI · Axum REST · MCP · Python · WASM** |
 
 ---
 
 ## 核心特性
 
 - **100% 确定性与顺序无关**：核心推导全程使用 `BTreeMap`/`BTreeSet` 与批波固定点消解，任意打乱设备、端口、MAC、ARP 与邻居输入顺序，输出 JSON 逐字节完全一致。
-- **端口级多源证据融合与置信度**：融合 LLDP/CDP 邻居（区分双向互证/单向观测）、L2 MAC/FDB 迭代剥离、同 VRF 源端绑定 ARP 回退、L3 全量分组同子网配对（根治三端共享子网假邻接）、L3 路由下一跳、LAG 聚合口与物理成员映射，以及 AP 上联识别（排除互联口、多 VLAN 去重、多 AP 共口识别疑似未纳管交换机）。
+- **端口级多源证据融合与置信度**：融合 LLDP/CDP 邻居（区分双向互证/单向观测）、L2 MAC/FDB 迭代剥离（含 VLAN 隔离与专属端口 MAC 校验）、同 VRF 源端绑定 ARP 回退、L3 全量分组同子网配对（根治三端共享子网假邻接）、L3 路由下一跳、LAG 聚合口与物理成员映射，以及 AP 上联识别（排除互联口、多 VLAN 去重、多 AP 共口识别疑似未纳管交换机）。
 - **剪枝前模式校验与双端原子锁定**：在删除工作转发表前拦截已知 `Access` vs `Trunk` 冲突；成对锁定双端接口；遇到竞争/多端口反向命中/跨源冲突/环路或透明未纳管交换机时显式输出歧义诊断，绝不盲猜连边。
 - **零 AI 软证据（`SemanticHint`）**：确定性从端口 `description` 中抽取对端设备/端口线索，仅用于证据补充与歧义辅助提示，永不单独伪造硬连接。
 - **AI-Native 原生底座**：
@@ -43,7 +70,9 @@ flowchart LR
 
 ## 快速开始
 
-### 1. CLI
+### 1. 预编译单二进制或源码构建（CLI）
+
+可从 [GitHub Releases](https://github.com/NHGAHH/topoforge/releases) 直接下载 Linux (`x86_64`)、macOS (`arm64` / `x86_64`)、Windows (`x86_64`) 预编译单二进制，或本地源码编译：
 
 ```bash
 # 编译 Release 单二进制
@@ -91,7 +120,7 @@ cargo build --release -p topoforge-cli
 # Python 绑定
 cd crates/topoforge-py && maturin develop --release
 
-# WASM 构建
+# WASM 本地构建（或直接访问 https://nhgahh.github.io/topoforge/）
 cd crates/topoforge-wasm && wasm-pack build --target web --out-dir ../../examples/wasm-playground/pkg
 ```
 
@@ -113,10 +142,10 @@ Release 产物体积：CLI `7.8 MB`，PyO3 扩展 `2.8 MB`，WASM 模块 `1.5 MB
 
 ## 后续路线图（Roadmap）
 
-- **v1.0（当前）**：7 阶段确定性核心引擎、三厂商 CLI 解析器、无状态 REST API + OpenAPI 3.1、stdio MCP Server、`ProbePlan`、零 AI `SemanticHint`、`TopologyDiff`、Tarjan SPOF 健康体检、`llm-compact`、CLI、PyO3 与 WASM 绑定。
-- **v1.5**：声明式 YAML/TextFSM 解析模板层 + 离线 LLM 辅助模板合成工作流，快速覆盖 Arista/Juniper/Fortinet 等长尾厂商。
-- **v2.0**：可选可插拔 AI 语义消歧适配器（BYOK）与托管交互式 WASM Playground。
+- **v1.0（当前）**：7 阶段确定性核心引擎、三厂商 CLI 解析器、无状态 REST API + OpenAPI 3.1、stdio MCP Server、`ProbePlan`、零 AI `SemanticHint`、`TopologyDiff`、Tarjan SPOF 健康体检、`llm-compact`、CLI、PyO3 与 GitHub Pages 交互式 WASM Playground。
+- **v1.5**：声明式 YAML/TextFSM 解析模板层 + 离线 LLM 辅助模板合成工作流，快速覆盖 Arista EOS / Juniper Junos / Fortinet / 锐捷 / MikroTik 等长尾厂商。
+- **v2.0**：IPv6 ND 邻居发现与可选可插拔 AI 语义消歧适配器（BYOK）。
 
-## 开源协议
+## 参与贡献与开源协议
 
-[MIT](./LICENSE)
+欢迎贡献长尾厂商解析模板与测试用例，详见 [CONTRIBUTING.md](./CONTRIBUTING.md)。本项目采用 [MIT 协议](./LICENSE) 开源。

@@ -2,70 +2,870 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>topoforge WASM Playground</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>topoforge — Interactive WASM Playground</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 1080px; margin: 1.5rem auto; padding: 0 1rem; color: #0f172a; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-    textarea { width: 100%; height: 340px; font-family: ui-monospace, monospace; font-size: 12px; padding: 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; }
-    pre { background: #0f172a; color: #e2e8f0; padding: 0.75rem; border-radius: 6px; overflow: auto; height: 340px; font-size: 12px; }
-    button, select { padding: 0.45rem 0.9rem; margin-right: 0.5rem; }
-    .note { background: #f8fafc; border-left: 4px solid #0284c7; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 14px; }
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-2: #111c32;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --emerald: #10b981;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, #0e1d36 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 11, 20, 0.88);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .brand h1 span { color: var(--cyan); }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--panel);
+    }
+    .badge.ok { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; background: rgba(16, 185, 129, 0.08); }
+    .badge.cyan { border-color: rgba(34, 211, 238, 0.45); color: #67e8f9; background: rgba(34, 211, 238, 0.08); }
+    .badge.warn { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; background: rgba(245, 158, 11, 0.08); }
+    .badge.err { border-color: rgba(244, 63, 94, 0.45); color: #fda4af; background: rgba(244, 63, 94, 0.08); }
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .link-btn {
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .link-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    main { max-width: 1440px; margin: 0 auto; padding: 16px 20px 32px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .toolbar-label { font-size: 12px; color: var(--muted); margin-right: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+    button {
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+    button:hover { border-color: var(--cyan); color: var(--cyan); }
+    button.primary {
+      background: linear-gradient(135deg, #0891b2, #0284c7);
+      border-color: transparent;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover { filter: brightness(1.1); color: #fff; }
+    button.active {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.12);
+      color: #67e8f9;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .metric .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .metric .v { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .metric .v.good { color: #34d399; }
+    .metric .v.warn { color: #fbbf24; }
+    .metric .v.bad { color: #fb7185; }
+    .metric .v.cyan { color: var(--cyan); }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(320px, 40%) 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 540px;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+    textarea {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      resize: none;
+      background: #0a101f;
+      color: #cbd5e1;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 12px 14px;
+      outline: none;
+      min-height: 460px;
+    }
+    .output-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #graph-wrap {
+      flex: 1;
+      position: relative;
+      background:
+        radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.14) 1px, transparent 0) 0 0 / 22px 22px,
+        #070c17;
+      min-height: 390px;
+    }
+    #graph-svg { width: 100%; height: 100%; min-height: 390px; display: block; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--panel-2);
+    }
+    .legend i { display: inline-block; width: 16px; height: 3px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+    .inspector {
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      font-size: 12.5px;
+      background: #0b1325;
+      min-height: 92px;
+      max-height: 170px;
+      overflow: auto;
+    }
+    .inspector code { font-family: var(--mono); background: #17233b; padding: 1px 5px; border-radius: 4px; font-size: 11.5px; }
+    pre.code-out {
+      margin: 0;
+      flex: 1;
+      overflow: auto;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      background: #0a101f;
+      color: #dbeafe;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 520px;
+    }
+    .panel-scroll { flex: 1; overflow: auto; padding: 14px; max-height: 520px; }
+    .issue-card {
+      background: #0b1325;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--amber);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .issue-card.critical { border-left-color: var(--rose); }
+    .issue-card.info { border-left-color: var(--blue); }
+    .issue-card.ok { border-left-color: var(--emerald); }
+    .issue-card h4 { margin: 0 0 4px; font-size: 13px; }
+    .issue-card p { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #060a12;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin-top: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #67e8f9;
+    }
+    .hidden { display: none !important; }
+    .error-bar {
+      padding: 10px 14px;
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      border-radius: 8px;
+      color: #fecdd3;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+      font-family: var(--mono);
+    }
+    .node-group { cursor: pointer; }
+    .edge-line { cursor: pointer; transition: stroke-width 0.15s; }
+    .edge-line:hover { stroke-width: 4.5 !important; }
+    .parse-bar {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      background: #0a101f;
+    }
   </style>
 </head>
 <body>
-  <h1>topoforge — Zero-Backend WASM Playground</h1>
-  <div class="note">
-    Build the WebAssembly bundle first:
-    <code>cd crates/topoforge-wasm &amp;&amp; wasm-pack build --target web --out-dir ../../examples/wasm-playground/pkg</code>,
-    then serve <code>examples/wasm-playground/</code> over HTTP (e.g. <code>python3 -m http.server</code>).
-  </div>
-  <div>
-    <button id="btn-demo">Generate Demo (12 devices)</button>
-    <select id="fmt">
-      <option value="llm-compact">llm-compact</option>
-      <option value="mermaid">mermaid</option>
-      <option value="dot">dot</option>
-      <option value="cytoscape">cytoscape</option>
-      <option value="json">json</option>
-    </select>
-    <button id="btn-run">Run Discovery</button>
-    <span id="status"></span>
-  </div>
-  <div class="grid" style="margin-top: 1rem;">
-    <div>
-      <h3>Input NetworkSnapshot JSON</h3>
-      <textarea id="input" placeholder="Paste NetworkSnapshot JSON or click Generate Demo..."></textarea>
+  <header>
+    <div class="brand">
+      <h1>topo<span>forge</span> Playground</h1>
+      <span class="badge cyan">100% In-Browser WASM · Zero Backend</span>
+      <span id="status-badge" class="badge">Loading WASM…</span>
     </div>
-    <div>
-      <h3>Output</h3>
-      <pre id="output">Waiting for WASM module...</pre>
+    <div class="header-right">
+      <a class="link-btn" href="https://github.com/NHGAHH/topoforge/blob/main/docs/DESIGN.md" target="_blank" rel="noreferrer">Design Docs</a>
+      <a class="link-btn" href="https://github.com/NHGAHH/topoforge" target="_blank" rel="noreferrer">GitHub Repo</a>
     </div>
-  </div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <span class="toolbar-label">Presets</span>
+      <button id="btn-campus">Campus (12 devices)</button>
+      <button id="btn-cli">Multi-Vendor CLI (H3C + Huawei + Cisco)</button>
+      <button id="btn-amb">Ambiguity &amp; ProbePlan Demo</button>
+      <button id="btn-speed">Speed Test (100 devices)</button>
+      <span style="flex:1"></span>
+      <button id="btn-run" class="primary">Run Discovery</button>
+    </div>
+
+    <div id="error-box" class="error-bar hidden"></div>
+
+    <div class="metrics">
+      <div class="metric"><div class="k">Nodes</div><div id="m-nodes" class="v cyan">-</div></div>
+      <div class="metric"><div class="k">Links</div><div id="m-links" class="v">-</div></div>
+      <div class="metric"><div class="k">AP Uplinks</div><div id="m-aps" class="v">-</div></div>
+      <div class="metric"><div class="k">Ambiguities</div><div id="m-ambs" class="v">-</div></div>
+      <div class="metric"><div class="k">Health Score</div><div id="m-health" class="v">-</div></div>
+      <div class="metric"><div class="k">WASM Time</div><div id="m-time" class="v cyan">-</div></div>
+    </div>
+
+    <div class="workspace">
+      <section class="card">
+        <div class="card-head">
+          <div class="tabs">
+            <button id="mode-snapshot" class="tab active">Snapshot JSON</button>
+            <button id="mode-raw" class="tab">Raw CLI JSON</button>
+          </div>
+          <span id="input-hint" style="font-size:11.5px;color:var(--muted);">Data never leaves your browser</span>
+        </div>
+        <textarea id="input" spellcheck="false" placeholder="Paste NetworkSnapshot JSON or pick a preset above…"></textarea>
+        <div id="parse-bar" class="parse-bar hidden"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="tabs" id="view-tabs">
+            <button class="tab active" data-view="graph">Visual Graph</button>
+            <button class="tab" data-view="health">Health &amp; ProbePlans</button>
+            <button class="tab" data-view="llm-compact">llm-compact</button>
+            <button class="tab" data-view="mermaid">Mermaid</button>
+            <button class="tab" data-view="dot">DOT</button>
+            <button class="tab" data-view="json">JSON</button>
+          </div>
+          <button id="btn-copy" class="tab">Copy Output</button>
+        </div>
+
+        <div class="output-body">
+          <div id="view-graph">
+            <div id="graph-wrap">
+              <svg id="graph-svg" viewBox="0 0 820 420" preserveAspectRatio="xMidYMid meet"></svg>
+            </div>
+            <div class="legend">
+              <span><i style="background:#10b981;"></i>Confidence &ge; 0.85</span>
+              <span><i style="background:#38bdf8;"></i>0.65 &ndash; 0.84</span>
+              <span><i style="background:#94a3b8; border-top:2px dashed #94a3b8; height:0;"></i>&lt; 0.65</span>
+              <span><i style="background:#f43f5e;"></i>Conflict</span>
+              <span><i style="background:#f59e0b;"></i>SPOF / Blast Impact</span>
+              <span style="margin-left:auto;">Click a node for blast radius · Click a link for evidence chain</span>
+            </div>
+            <div id="inspector" class="inspector">Loading interactive graph…</div>
+          </div>
+
+          <div id="view-health" class="panel-scroll hidden"></div>
+          <pre id="view-code" class="code-out hidden"></pre>
+        </div>
+      </section>
+    </div>
+  </main>
+
   <script type="module">
-    const status = document.getElementById('status');
-    const input = document.getElementById('input');
-    const output = document.getElementById('output');
-    const fmt = document.getElementById('fmt');
+    const CLI_PRESET = [
+      {
+        device_id: "core-h3c",
+        mgmt_ip: "192.0.2.1",
+        vendor: "auto",
+        commands: {
+          config: "sysname core-h3c\n#\ninterface GigabitEthernet1/0/1\n description To-agg-hw_GE0/0/1\n port link-type trunk\n port link-aggregation group 1\n#\ninterface GigabitEthernet1/0/2\n ip binding vpn-instance corp\n ip address 198.51.100.1 255.255.255.252\n#\n",
+          interfaces: "GigabitEthernet1/0/1 current state: UP\nHardware address: 0200-0001-0001\nGigabitEthernet1/0/2 current state: UP\nHardware address: 0200-0001-0002\n",
+          mac_table: "MAC Address VLAN ID State Port/Nickname\n0200-0002-0001 10 Learned GE1/0/1\n",
+          arp_table: "IP Address MAC Address VLAN Interface Aging Type\n198.51.100.2 0200-0003-0001 -- GE1/0/2 1200 D\n",
+          lldp: "LLDP neighbor-information of port 1[GigabitEthernet1/0/1]:\n  Port ID : GigabitEthernet0/0/1\n  System name : agg-hw\n  Management address : 192.0.2.2\n"
+        }
+      },
+      {
+        device_id: "agg-hw",
+        mgmt_ip: "192.0.2.2",
+        vendor: "auto",
+        commands: {
+          config: "sysname agg-hw\n#\ninterface GigabitEthernet0/0/1\n port link-type trunk\n eth-trunk 1\n#\n",
+          interfaces: "GigabitEthernet0/0/1 current state : UP\nHardware address is 0200-0002-0001\n",
+          mac_table: "MAC Address VLAN/VSI Learned-From Type\n0200-0001-0001 10 GE0/0/1 dynamic\n",
+          lldp: "Local Intf Neighbor Dev Neighbor Intf Exptime\nGE0/0/1 core-h3c GigabitEthernet1/0/1 100\n"
+        }
+      },
+      {
+        device_id: "acc-cisco",
+        mgmt_ip: "192.0.2.3",
+        vendor: "auto",
+        commands: {
+          config: "hostname acc-cisco\n!\ninterface GigabitEthernet0/1\n ip vrf forwarding corp\n ip address 198.51.100.2 255.255.255.252\n channel-group 2 mode active\n!\n",
+          interfaces: "GigabitEthernet0/1 is up, line protocol is up\n  Hardware is Gigabit Ethernet, address is 0200.0003.0001 (bia 0200.0003.0001)\n",
+          mac_table: "Vlan Mac Address Type Ports\n---- ----------- -------- -----\n  10 0200.0001.0002 DYNAMIC Gi0/1\n",
+          cdp: "-------------------------\nDevice ID: core-h3c\nIP address: 192.0.2.1\nInterface: GigabitEthernet0/1, Port ID (outgoing port): GigabitEthernet1/0/2\n"
+        }
+      }
+    ];
+
+    const AMBIGUITY_PRESET = {
+      devices: [
+        {
+          id: "sw-a",
+          mgmt_ip: "192.0.2.10",
+          vendor: "h3c",
+          device_type: "core",
+          ports: [
+            { name: "GigabitEthernet1/0/1", mode: "trunk", mac: "02:00:00:10:01:01", description: "To-sw-b_GE1/0/1" },
+            { name: "GigabitEthernet1/0/2", mode: "access", mac: "02:00:00:10:01:02" },
+            { name: "GigabitEthernet1/0/3", mode: "routed", mac: "02:00:00:10:01:03", ipv4: "198.51.100.1", prefix_len: 30, vrf: "corp" }
+          ]
+        },
+        {
+          id: "sw-b",
+          mgmt_ip: "192.0.2.11",
+          vendor: "huawei",
+          device_type: "aggregation",
+          ports: [
+            { name: "GigabitEthernet1/0/1", mode: "trunk", mac: "02:00:00:10:02:01" }
+          ]
+        },
+        {
+          id: "sw-c",
+          mgmt_ip: "192.0.2.12",
+          vendor: "cisco",
+          device_type: "access",
+          ports: [
+            { name: "GigabitEthernet0/1", mode: "trunk", mac: "02:00:00:10:03:01" }
+          ]
+        },
+        {
+          id: "fw-edge",
+          mgmt_ip: "192.0.2.13",
+          vendor: "h3c",
+          device_type: "firewall",
+          ports: [
+            { name: "GigabitEthernet1/0/1", mode: "routed", mac: "02:00:00:10:04:01", ipv4: "198.51.100.2", prefix_len: 30, vrf: "dmz" }
+          ]
+        },
+        {
+          id: "sw-mode-err",
+          mgmt_ip: "192.0.2.14",
+          vendor: "cisco",
+          device_type: "access",
+          ports: [
+            { name: "GigabitEthernet0/2", mode: "trunk", mac: "02:00:00:10:05:01" }
+          ]
+        }
+      ],
+      mac_entries: [
+        { device_id: "sw-a", port: "GE1/0/1", mac: "02:00:00:10:02:01", vlan: 10, is_dynamic: true },
+        { device_id: "sw-c", port: "Gi0/1", mac: "02:00:00:10:02:01", vlan: 10, is_dynamic: true },
+        { device_id: "sw-b", port: "GE1/0/1", mac: "02:00:00:10:01:01", vlan: 10, is_dynamic: true },
+        { device_id: "sw-b", port: "GE1/0/1", mac: "02:00:00:10:03:01", vlan: 10, is_dynamic: true },
+        { device_id: "sw-a", port: "GE1/0/2", mac: "02:00:00:10:05:01", vlan: 20, is_dynamic: true },
+        { device_id: "sw-mode-err", port: "Gi0/2", mac: "02:00:00:10:01:02", vlan: 20, is_dynamic: true },
+        { device_id: "sw-a", port: "GE1/0/3", mac: "02:00:00:10:04:01", is_dynamic: true }
+      ],
+      arp_entries: [
+        { device_id: "sw-a", port: "GE1/0/3", ip: "198.51.100.2", mac: "02:00:00:10:04:01", vrf: "corp" }
+      ]
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const statusBadge = $('status-badge');
+    const errorBox = $('error-box');
+    const inputEl = $('input');
+    const parseBar = $('parse-bar');
+    const inspector = $('inspector');
+    const svg = $('graph-svg');
+    const healthDiv = $('view-health');
+    const codePre = $('view-code');
+
+    let wasm = null;
+    let inputMode = 'snapshot'; // 'snapshot' | 'raw'
+    let activeView = 'graph';
+    let lastResult = null;
+    let lastResultJson = '';
+    let lastSnapshotJson = '';
+    let selectedNodeId = null;
+    let lastBlast = null;
+
+    const escapeHtml = (s) => String(s ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    function setError(msg) {
+      if (!msg) {
+        errorBox.classList.add('hidden');
+        errorBox.textContent = '';
+      } else {
+        errorBox.textContent = msg;
+        errorBox.classList.remove('hidden');
+      }
+    }
+
+    function setMode(mode) {
+      inputMode = mode;
+      $('mode-snapshot').classList.toggle('active', mode === 'snapshot');
+      $('mode-raw').classList.toggle('active', mode === 'raw');
+      parseBar.classList.toggle('hidden', mode !== 'raw');
+    }
+
+    function setView(view) {
+      activeView = view;
+      document.querySelectorAll('#view-tabs .tab').forEach((b) => {
+        b.classList.toggle('active', b.dataset.view === view);
+      });
+      $('view-graph').classList.toggle('hidden', view !== 'graph');
+      healthDiv.classList.toggle('hidden', view !== 'health');
+      codePre.classList.toggle('hidden', view === 'graph' || view === 'health');
+      renderActiveView();
+    }
+
+    function renderActiveView() {
+      if (!lastResult || !wasm) return;
+      if (activeView === 'graph') {
+        renderSvgGraph(lastResult, lastBlast);
+      } else if (activeView === 'health') {
+        renderHealthPanel(lastResult);
+      } else {
+        try {
+          codePre.textContent = wasm.export_graph_json(lastResultJson, activeView);
+        } catch (err) {
+          codePre.textContent = String(err);
+        }
+      }
+    }
+
+    function updateMetrics(res, elapsedMs) {
+      const s = res.stats || {};
+      $('m-nodes').textContent = s.node_count ?? 0;
+      $('m-links').textContent = s.link_count ?? 0;
+      $('m-aps').textContent = s.ap_uplink_count ?? 0;
+      const ambEl = $('m-ambs');
+      ambEl.textContent = s.ambiguity_count ?? 0;
+      ambEl.className = 'v ' + ((s.ambiguity_count ?? 0) > 0 ? 'warn' : 'good');
+      const score = res.health?.score ?? 100;
+      const hEl = $('m-health');
+      hEl.textContent = `${score}/100`;
+      hEl.className = 'v ' + (score >= 85 ? 'good' : score >= 65 ? 'warn' : 'bad');
+      $('m-time').textContent = `${elapsedMs.toFixed(2)} ms`;
+    }
+
+    function layerRank(node) {
+      const t = (node.device_type || '').toLowerCase();
+      const id = (node.id || '').toLowerCase();
+      if (t.includes('core') || id.startsWith('core')) return 0;
+      if (t.includes('agg') || id.startsWith('agg')) return 1;
+      if (t.includes('fw') || t.includes('fire') || id.startsWith('fw')) return 1;
+      return 2;
+    }
+
+    function renderSvgGraph(res, blast) {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      const nodes = res.nodes || [];
+      const links = res.links || [];
+      const aps = res.ap_uplinks || [];
+
+      const W = 820;
+      const H = 430;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+      const ns = 'http://www.w3.org/2000/svg';
+      const el = (tag, attrs = {}) => {
+        const n = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+        return n;
+      };
+
+      if (nodes.length === 0) {
+        const t = el('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle', fill: '#64748b', 'font-size': '14' });
+        t.textContent = 'No devices in snapshot';
+        svg.appendChild(t);
+        return;
+      }
+
+      // 分层自动布局（超大规模节点时切换多行网格防止重叠）
+      const pos = new Map();
+      const drawNodes = nodes.slice(0, 120);
+      const truncated = nodes.length > drawNodes.length;
+
+      if (drawNodes.length <= 40) {
+        const tiers = [[], [], []];
+        for (const n of drawNodes) tiers[layerRank(n)].push(n);
+        const activeTiers = tiers.filter((t) => t.length > 0);
+        activeTiers.forEach((tier, ti) => {
+          const y = activeTiers.length === 1 ? H / 2 : 76 + (ti * (H - 170)) / Math.max(1, activeTiers.length - 1);
+          tier.forEach((n, ni) => {
+            const x = tier.length === 1 ? W / 2 : 72 + (ni * (W - 144)) / Math.max(1, tier.length - 1);
+            pos.set(n.id, { x, y });
+          });
+        });
+      } else {
+        const cols = Math.ceil(Math.sqrt(drawNodes.length * 1.8));
+        const rows = Math.ceil(drawNodes.length / cols);
+        drawNodes.forEach((n, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const x = 44 + (c * (W - 88)) / Math.max(1, cols - 1);
+          const y = 44 + (r * (H - 88)) / Math.max(1, rows - 1);
+          pos.set(n.id, { x, y });
+        });
+      }
+
+      const impactedSet = new Set(blast ? [...(blast.impacted_within_hops || []), ...(blast.isolated_after_removal || [])] : []);
+      const isolatedSet = new Set(blast ? (blast.isolated_after_removal || []) : []);
+
+      // 渲染链路
+      const edgeGroup = el('g');
+      for (const l of links) {
+        const pa = pos.get(l.endpoint_a.device_id);
+        const pb = pos.get(l.endpoint_b.device_id);
+        if (!pa || !pb) continue;
+        const hasConflict = (l.conflicts || []).length > 0;
+        const color = hasConflict ? '#f43f5e' : l.confidence >= 0.85 ? '#10b981' : l.confidence >= 0.65 ? '#38bdf8' : '#94a3b8';
+        const line = el('line', {
+          x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y,
+          stroke: color,
+          'stroke-width': drawNodes.length > 40 ? '1.3' : '2.4',
+          'stroke-opacity': '0.85',
+          class: 'edge-line'
+        });
+        if (l.confidence < 0.65) line.setAttribute('stroke-dasharray', '6 4');
+        line.addEventListener('click', () => {
+          const srcs = (l.evidences || []).map((e) =>
+            `<li><code>${escapeHtml(e.kind)}</code> (w=${e.weight.toFixed(2)}): ${escapeHtml(e.detail)}</li>`
+          ).join('');
+          const conflicts = (l.conflicts || []).map((c) =>
+            `<li style="color:#fda4af;">Conflict: ${escapeHtml(c.reason)}</li>`
+          ).join('');
+          inspector.innerHTML =
+            `<strong>Link</strong> <code>${escapeHtml(l.endpoint_a.device_id)}:${escapeHtml(l.display_port_a)}</code> &harr; ` +
+            `<code>${escapeHtml(l.endpoint_b.device_id)}:${escapeHtml(l.display_port_b)}</code> ` +
+            `<span class="badge cyan" style="margin-left:6px;">conf ${l.confidence.toFixed(2)}</span>` +
+            `<ul style="margin:6px 0 0;padding-left:18px;">${srcs}${conflicts}</ul>`;
+        });
+        edgeGroup.appendChild(line);
+
+        if (drawNodes.length <= 16) {
+          const mx = (pa.x + pb.x) / 2;
+          const my = (pa.y + pb.y) / 2;
+          const txt = el('text', {
+            x: mx, y: my - 5, 'text-anchor': 'middle',
+            fill: '#94a3b8', 'font-size': '10', 'font-family': 'ui-monospace, monospace'
+          });
+          txt.textContent = `${l.confidence.toFixed(2)}`;
+          edgeGroup.appendChild(txt);
+        }
+      }
+      svg.appendChild(edgeGroup);
+
+      // AP 节点（小规模视图显示）
+      if (drawNodes.length <= 24) {
+        aps.forEach((ap, i) => {
+          const parent = pos.get(ap.uplink_device_id);
+          if (!parent) return;
+          const ax = parent.x + ((i % 3) - 1) * 28;
+          const ay = Math.min(H - 24, parent.y + 48);
+          svg.appendChild(el('line', {
+            x1: parent.x, y1: parent.y, x2: ax, y2: ay,
+            stroke: ap.suspected_unmanaged_switch ? '#f59e0b' : '#475569',
+            'stroke-width': '1.4', 'stroke-dasharray': ap.suspected_unmanaged_switch ? '3 3' : ''
+          }));
+          svg.appendChild(el('circle', { cx: ax, cy: ay, r: 7, fill: '#0f172a', stroke: ap.suspected_unmanaged_switch ? '#f59e0b' : '#22d3ee', 'stroke-width': '1.6' }));
+          const t = el('text', { x: ax, y: ay + 16, 'text-anchor': 'middle', fill: '#64748b', 'font-size': '9' });
+          t.textContent = ap.ap_name || ap.ap_id;
+          svg.appendChild(t);
+        });
+      }
+
+      // 渲染受管设备节点
+      const nodeGroup = el('g');
+      const smallMode = drawNodes.length > 40;
+      const rw = smallMode ? 24 : 96;
+      const rh = smallMode ? 14 : 36;
+
+      for (const n of drawNodes) {
+        const p = pos.get(n.id);
+        const g = el('g', { class: 'node-group' });
+        const isTarget = selectedNodeId === n.id;
+        const isIsolated = isolatedSet.has(n.id);
+        const isImpacted = impactedSet.has(n.id);
+        const stroke = isTarget ? '#f43f5e' : isIsolated ? '#f59e0b' : isImpacted ? '#38bdf8' : layerRank(n) === 0 ? '#22d3ee' : '#334155';
+        const fill = isTarget ? '#2b0f1c' : isIsolated ? '#2b1e0a' : '#0f172a';
+
+        g.appendChild(el('rect', {
+          x: p.x - rw / 2, y: p.y - rh / 2, width: rw, height: rh, rx: smallMode ? 3 : 8,
+          fill, stroke, 'stroke-width': isTarget || isIsolated ? '2.5' : '1.5'
+        }));
+        if (!smallMode) {
+          const label = el('text', {
+            x: p.x, y: p.y + (n.mgmt_ip ? -2 : 4),
+            'text-anchor': 'middle', fill: '#f1f5f9', 'font-size': '11', 'font-weight': '600'
+          });
+          label.textContent = n.id.length > 13 ? n.id.slice(0, 12) + '…' : n.id;
+          g.appendChild(label);
+          if (n.mgmt_ip) {
+            const sub = el('text', {
+              x: p.x, y: p.y + 11, 'text-anchor': 'middle', fill: '#64748b', 'font-size': '9.5', 'font-family': 'ui-monospace, monospace'
+            });
+            sub.textContent = n.mgmt_ip;
+            g.appendChild(sub);
+          }
+        }
+        g.addEventListener('click', () => inspectNode(n.id));
+        nodeGroup.appendChild(g);
+      }
+      svg.appendChild(nodeGroup);
+
+      if (truncated) {
+        const note = el('text', { x: 14, y: 20, fill: '#fbbf24', 'font-size': '11' });
+        note.textContent = `Showing first ${drawNodes.length}/${nodes.length} nodes (switch to JSON / llm-compact for full graph)`;
+        svg.appendChild(note);
+      }
+    }
+
+    function inspectNode(deviceId) {
+      selectedNodeId = deviceId;
+      if (!wasm || !lastSnapshotJson) return;
+      try {
+        lastBlast = JSON.parse(wasm.trace_blast_radius_json(lastSnapshotJson, deviceId, 2));
+        renderSvgGraph(lastResult, lastBlast);
+        const spofBadge = lastBlast.is_single_point_of_failure
+          ? '<span class="badge warn" style="margin-left:6px;">SPOF</span>'
+          : '<span class="badge ok" style="margin-left:6px;">Redundant</span>';
+        inspector.innerHTML =
+          `<strong>Blast Radius</strong> for <code>${escapeHtml(deviceId)}</code>${spofBadge}` +
+          `<div style="margin-top:6px;color:var(--muted);">` +
+          `Direct neighbors (${lastBlast.direct_neighbors.length}): ${lastBlast.direct_neighbors.map((d) => `<code>${escapeHtml(d)}</code>`).join(', ') || 'none'} · ` +
+          `2-hop impact: <strong>${lastBlast.impacted_within_hops.length}</strong> · ` +
+          `Isolated if removed: <strong style="color:${lastBlast.isolated_after_removal.length ? '#fbbf24' : '#34d399'};">${lastBlast.isolated_after_removal.length}</strong>` +
+          (lastBlast.affected_aps.length ? ` · Affected APs: ${lastBlast.affected_aps.map((a) => `<code>${escapeHtml(a)}</code>`).join(', ')}` : '') +
+          `</div>`;
+      } catch (err) {
+        inspector.textContent = `Blast radius error: ${err}`;
+      }
+    }
+
+    function renderHealthPanel(res) {
+      let html = `<h3 style="margin:0 0 10px;font-size:14px;">Health Report (${res.health?.score ?? 100}/100)</h3>`;
+      const findings = res.health?.findings || [];
+      if (findings.length === 0) {
+        html += `<div class="issue-card ok"><h4>All clear</h4><p>No SPOF, mode mismatch, LAG anomaly, or unresolved ambiguity detected.</p></div>`;
+      } else {
+        for (const f of findings) {
+          const cls = f.severity === 'critical' ? 'critical' : f.severity === 'info' ? 'info' : '';
+          html += `<div class="issue-card ${cls}"><h4>[${escapeHtml(f.severity)}] ${escapeHtml(f.title)}</h4><p>${escapeHtml(f.description)}</p></div>`;
+        }
+      }
+
+      const ambs = res.ambiguities || [];
+      html += `<h3 style="margin:18px 0 10px;font-size:14px;">Ambiguities &amp; ProbePlans (${ambs.length})</h3>`;
+      if (ambs.length === 0) {
+        html += `<div class="issue-card ok"><h4>Zero ambiguities</h4><p>Every observed link converged deterministically without needing extra collection.</p></div>`;
+      } else {
+        for (const amb of ambs) {
+          html += `<div class="issue-card"><h4>${escapeHtml(amb.id)} · ${escapeHtml(amb.kind)} <span class="badge warn">${escapeHtml(amb.probe_plan.priority)}</span></h4><p>${escapeHtml(amb.summary)}</p>`;
+          for (const act of amb.probe_plan.actions || []) {
+            const cmd = (act.suggested_commands || []).join(' ; ');
+            html += `<div class="cmd-row"><span><strong>${escapeHtml(act.target_device_id)}</strong>: ${escapeHtml(cmd)}</span><button class="tab copy-cmd" data-cmd="${escapeHtml(cmd)}">Copy</button></div>`;
+            html += `<p style="margin:3px 0 0;font-size:11px;">${escapeHtml(act.rationale)}</p>`;
+          }
+          html += `</div>`;
+        }
+      }
+
+      const diags = res.diagnostics || [];
+      if (diags.length > 0) {
+        html += `<h3 style="margin:18px 0 10px;font-size:14px;">Diagnostics (${diags.length})</h3>`;
+        for (const d of diags) {
+          html += `<div class="issue-card info"><h4><code>${escapeHtml(d.code)}</code></h4><p>${escapeHtml(d.message)}</p></div>`;
+        }
+      }
+
+      healthDiv.innerHTML = html;
+      healthDiv.querySelectorAll('.copy-cmd').forEach((btn) => {
+        btn.onclick = () => copyText(btn.dataset.cmd, btn);
+      });
+    }
+
+    async function copyText(text, btn) {
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = orig), 1200);
+      } catch {
+        // 忽略无剪贴板权限环境
+      }
+    }
+
+    function runDiscovery() {
+      if (!wasm) return;
+      setError('');
+      selectedNodeId = null;
+      lastBlast = null;
+      const t0 = performance.now();
+      try {
+        if (inputMode === 'raw') {
+          const parsedInput = JSON.parse(inputEl.value);
+          const devicesJson = Array.isArray(parsedInput) ? inputEl.value : JSON.stringify(parsedInput.devices || []);
+          const rawOut = JSON.parse(wasm.discover_raw_json(devicesJson));
+          const parsedIr = JSON.parse(wasm.parse_cli_json(devicesJson));
+          lastSnapshotJson = JSON.stringify(parsedIr.snapshot);
+          lastResult = rawOut.topology;
+          lastResultJson = JSON.stringify(lastResult);
+          const summary = (rawOut.parse_reports || []).map((r) =>
+            `${r.device_id}(${r.detected_vendor}): ${r.parsed_ports}p/${r.parsed_macs}m/${r.parsed_arps}a/${r.parsed_neighbors}n`
+          ).join(' · ');
+          parseBar.textContent = `Parsed: ${summary}`;
+          parseBar.classList.remove('hidden');
+        } else {
+          lastSnapshotJson = inputEl.value;
+          lastResultJson = wasm.discover_json(lastSnapshotJson, null, null);
+          lastResult = JSON.parse(lastResultJson);
+          parseBar.classList.add('hidden');
+        }
+        const elapsed = performance.now() - t0;
+        updateMetrics(lastResult, elapsed);
+        inspector.textContent = `Discovered ${lastResult.stats.node_count} nodes, ${lastResult.stats.link_count} links, ${lastResult.stats.ambiguity_count} ambiguities in ${elapsed.toFixed(2)} ms. Click any node or link to inspect.`;
+        renderActiveView();
+      } catch (err) {
+        setError(String(err));
+      }
+    }
+
+    document.querySelectorAll('#view-tabs .tab').forEach((btn) => {
+      btn.onclick = () => setView(btn.dataset.view);
+    });
+    $('mode-snapshot').onclick = () => setMode('snapshot');
+    $('mode-raw').onclick = () => setMode('raw');
+    $('btn-run').onclick = runDiscovery;
+    $('btn-copy').onclick = () => {
+      if (!wasm || !lastResultJson) return;
+      const fmt = activeView === 'graph' || activeView === 'health' ? 'llm-compact' : activeView;
+      copyText(wasm.export_graph_json(lastResultJson, fmt), $('btn-copy'));
+    };
+
     try {
-      const wasm = await import('./pkg/topoforge_wasm.js');
-      await wasm.default();
-      status.textContent = 'WASM loaded';
-      input.value = wasm.generate_demo_snapshot_json(12, 42);
-      const run = () => {
-        const t0 = performance.now();
-        const resJson = wasm.discover_json(input.value, null, null);
-        output.textContent = wasm.export_graph_json(resJson, fmt.value);
-        status.textContent = `Done in ${(performance.now() - t0).toFixed(2)} ms`;
+      const mod = await import('./pkg/topoforge_wasm.js');
+      await mod.default();
+      wasm = mod;
+      statusBadge.textContent = 'WASM Ready';
+      statusBadge.className = 'badge ok';
+
+      $('btn-campus').onclick = () => {
+        setMode('snapshot');
+        inputEl.value = wasm.generate_demo_snapshot_json(12, 42);
+        runDiscovery();
       };
-      document.getElementById('btn-demo').onclick = () => {
-        input.value = wasm.generate_demo_snapshot_json(12, Math.floor(Math.random() * 10000));
-        run();
+      $('btn-cli').onclick = () => {
+        setMode('raw');
+        inputEl.value = JSON.stringify(CLI_PRESET, null, 2);
+        runDiscovery();
       };
-      document.getElementById('btn-run').onclick = run;
-      run();
+      $('btn-amb').onclick = () => {
+        setMode('snapshot');
+        inputEl.value = JSON.stringify(AMBIGUITY_PRESET, null, 2);
+        runDiscovery();
+        setView('health');
+      };
+      $('btn-speed').onclick = () => {
+        setMode('snapshot');
+        inputEl.value = wasm.generate_demo_snapshot_json(100, 42);
+        setView('graph');
+        runDiscovery();
+      };
+
+      // 默认加载 12 设备园区网演示
+      inputEl.value = wasm.generate_demo_snapshot_json(12, 42);
+      runDiscovery();
     } catch (err) {
-      status.textContent = 'WASM not built yet';
-      output.textContent = String(err);
+      statusBadge.textContent = 'WASM Not Built';
+      statusBadge.className = 'badge err';
+      setError(`Build WASM first: cd crates/topoforge-wasm && wasm-pack build --target web --out-dir ../../examples/wasm-playground/pkg\n${err}`);
     }
   </script>
 </body>

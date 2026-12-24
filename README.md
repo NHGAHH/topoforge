@@ -1,10 +1,37 @@
 # topoforge
 
-[English](./README.md) | [简体中文](./README_zh.md) · [Design Docs & Diagrams](./docs/DESIGN.md)
+<p align="center">
+  <img src="./docs/assets/social-preview.png" alt="topoforge — Deterministic Network Topology Engine in Rust" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/NHGAHH/topoforge/actions/workflows/ci.yml"><img src="https://github.com/NHGAHH/topoforge/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/rust-stable-orange.svg" alt="Rust" />
+  <img src="https://img.shields.io/badge/MCP-Ready-22d3ee.svg" alt="MCP Ready" />
+  <a href="https://nhgahh.github.io/topoforge/"><img src="https://img.shields.io/badge/WASM-Live%20Playground-10b981.svg" alt="WASM Playground" /></a>
+</p>
+
+[English](./README.md) | [简体中文](./README_zh.md) · [Design Docs & Diagrams](./docs/DESIGN.md) · [Live WASM Playground](https://nhgahh.github.io/topoforge/)
 
 **A deterministic, order-independent, multi-source, AI-native network topology discovery engine written in Rust.**
 
+> **Try it in 1 second — zero install, zero backend:** Open the [**Live WASM Playground**](https://nhgahh.github.io/topoforge/) to parse multi-vendor CLI outputs, explore interactive confidence-colored graphs, inspect `ProbePlan`s, and run blast-radius analysis completely inside your browser.
+
 `topoforge` reconstructs L2/L3/LAG/AP network topologies purely in memory from structured snapshots or raw multi-vendor CLI outputs (H3C Comware, Huawei VRP, Cisco IOS/IOS-XE). Unlike brittle legacy scripts or hallucination-prone LLM guessing, `topoforge` keeps graph inference 100% deterministic and exposes **evidence chains, confidence scores, minimal `ProbePlan` collection hints, `TopologyDiff`, health diagnostics, token-efficient `llm-compact` summaries, and a built-in stdio MCP Server** for AI agents.
+
+---
+
+## Why `topoforge`?
+
+| Dimension | Legacy Heavy NMS | LLM-Only Guessing | `topoforge` |
+|---|---|---|---|
+| **Hallucination / Determinism** | Order-sensitive heuristics | Non-deterministic, prone to fake links | **100% deterministic, byte-identical output** |
+| **Deployment Footprint** | DB + Redis + Mongo + Collectors | External API key & cloud upload | **Single binary / pure WASM (zero DB)** |
+| **Speed (1,000 devices)** | Seconds to minutes | Slow & high token cost | **~30 ms median (pure memory)** |
+| **Missing LLDP / Unmanaged Hub** | Silently guesses or drops | Invents links | **Explicit `Ambiguity` + minimal `ProbePlan`** |
+| **AI Agent Integration** | Bloated JSON / UI only | Manual prompt pasting | **Built-in stdio MCP + `llm-compact` output** |
+| **Cross-Platform** | Server-only | Cloud-only | **CLI · Axum REST · MCP · Python · WASM** |
 
 ---
 
@@ -44,8 +71,8 @@ flowchart LR
 0. **Normalize & Index**: Canonicalize MAC formats, vendor port aliases (`GE` → `GigabitEthernet`, `BAGG` → `Bridge-Aggregation`, etc.), isolate multi-device shared virtual MACs, and extract zero-AI `SemanticHint` clues.
 1. **Neighbors (LLDP/CDP)**: Exact device resolution by ID → unique mgmt IP → unique hostname; detects bidirectional confirmation.
 2. **LAG Index**: Bidirectional mapping between logical aggregation ports and physical members with anomaly checks (empty / single-member LAG).
-3. **L3 Inference (VRF-Isolated)**: Full-group-first subnet pairing (skips SVIs, Loopbacks, and 3+ peer broadcast domains) plus strict VRF-scoped route next-hop edges.
-4. **L2 FDB Batch-Wave Peeling**: Order-independent fixed-point loop with pre-pruning `Access`/`Trunk` rejection, strict unique reverse matching, VRF-bound source ARP fallback, atomic dual-end locking, dangling-leaf pruning, and explicit residual-component `Ambiguity` + `ProbePlan` reporting.
+3. **L3 Inference (VRF-Isolated)**: Full-group-first subnet pairing (skips SVIs, Loopbacks, Virtual ports, and 3+ peer broadcast domains) plus strict VRF-scoped route next-hop edges.
+4. **L2 FDB Batch-Wave Peeling**: Order-independent fixed-point loop with pre-pruning `Access`/`Trunk` rejection, strict unique reverse matching (VLAN-isolated & exclusive port-MAC checked), VRF-bound source ARP fallback, atomic dual-end locking, dangling-leaf pruning, and explicit residual-component `Ambiguity` + `ProbePlan` reporting.
 5. **Port-Level Fusion & Arbitration**: Canonical undirected port-pair keying preserves parallel links; computes complementary confidence $1 - \prod(1 - w_i)$ (capped at `0.99`) and reports cross-source conflicts.
 6. **AP Uplinks**: Excludes confirmed interconnect ports (including LAG members), deduplicates multi-VLAN MACs, and flags multi-AP shared ports as suspected unmanaged switches.
 7. **Optional Scope Filter & Health Check**: Deterministic BFS trimming (`seeds`, `max_hops`, `cidr_allowlist`, `min_confidence`) and iterative Tarjan SPOF health scoring.
@@ -54,7 +81,9 @@ flowchart LR
 
 ## Quick Start
 
-### 1. CLI
+### 1. Prebuilt Binary or Build from Source (CLI)
+
+Download prebuilt binaries for Linux (`x86_64`), macOS (`arm64` / `x86_64`), and Windows (`x86_64`) from [GitHub Releases](https://github.com/NHGAHH/topoforge/releases), or build from source:
 
 ```bash
 # Build release binary
@@ -120,6 +149,8 @@ print(topoforge.export_graph(result_json, "llm-compact"))
 
 ### 5. WebAssembly
 
+Try the hosted [Live WASM Playground](https://nhgahh.github.io/topoforge/), or build locally:
+
 ```bash
 cd crates/topoforge-wasm
 wasm-pack build --target web --out-dir ../../examples/wasm-playground/pkg
@@ -144,10 +175,10 @@ Release artifact sizes: CLI `7.8 MB`, PyO3 `libtopoforge.so` `2.8 MB`, WASM `top
 
 ## Roadmap
 
-- **v1.0 (Current)**: Pure Rust 7-stage deterministic core, H3C/Huawei/Cisco CLI parsers, stateless REST API + OpenAPI 3.1, stdio MCP Server, `ProbePlan`, zero-AI `SemanticHint`, `TopologyDiff`, Tarjan health check, `llm-compact`, CLI, PyO3, and WASM bindings.
-- **v1.5**: Declarative YAML/TextFSM-style parser templates + offline LLM-assisted template synthesis workflow for long-tail vendors (Arista, Juniper, Fortinet, etc.).
-- **v2.0**: Optional pluggable AI semantic disambiguation adapter (BYOK) and hosted GitHub Pages WASM playground with interactive graph inspection.
+- **v1.0 (Current)**: Pure Rust 7-stage deterministic core, H3C/Huawei/Cisco CLI parsers, stateless REST API + OpenAPI 3.1, stdio MCP Server, `ProbePlan`, zero-AI `SemanticHint`, `TopologyDiff`, Tarjan health check, `llm-compact`, CLI, PyO3, and interactive WASM Playground on GitHub Pages.
+- **v1.5**: Declarative YAML/TextFSM-style parser templates + offline LLM-assisted template synthesis workflow for long-tail vendors (Arista EOS, Juniper Junos, Fortinet, Ruijie, MikroTik).
+- **v2.0**: IPv6 ND neighbor discovery and optional pluggable AI semantic disambiguation adapter (BYOK).
 
-## License
+## Contributing & License
 
-[MIT](./LICENSE)
+Contributions are welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) and look for issues labeled `good first issue`. Released under the [MIT License](./LICENSE).
