@@ -1,0 +1,23 @@
+[package]
+name = "topoforge-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "确定性、纯内存、多源融合的网络拓扑自动发现核心引擎"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ipnet.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "discover_bench"
+harness = false

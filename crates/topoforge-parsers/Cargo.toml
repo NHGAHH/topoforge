@@ -1,0 +1,16 @@
+[package]
+name = "topoforge-parsers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "H3C Comware / Huawei VRP / Cisco IOS 多厂商 CLI 文本解析器"
+
+[lints]
+workspace = true
+
+[dependencies]
+topoforge-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ipnet.workspace = true

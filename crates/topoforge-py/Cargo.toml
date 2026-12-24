@@ -1,0 +1,23 @@
+[package]
+name = "topoforge-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "topoforge Python 绑定（PyO3 / maturin）"
+
+[lib]
+name = "topoforge"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+extension-module = ["pyo3/extension-module"]
+
+[lints]
+workspace = true
+
+[dependencies]
+topoforge-core.workspace = true
+topoforge-parsers.workspace = true
+pyo3.workspace = true
+serde_json.workspace = true

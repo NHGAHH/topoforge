@@ -1,0 +1,38 @@
+{
+  "devices": [
+    {
+      "device_id": "core-h3c",
+      "mgmt_ip": "192.0.2.1",
+      "vendor": "auto",
+      "commands": {
+        "config": "sysname core-h3c\n#\ninterface GigabitEthernet1/0/1\n description To-agg-hw_GE0/0/1\n port link-type trunk\n port link-aggregation group 1\n#\ninterface GigabitEthernet1/0/2\n ip binding vpn-instance corp\n ip address 198.51.100.1 255.255.255.252\n#\n",
+        "interfaces": "GigabitEthernet1/0/1 current state: UP\nHardware address: 0200-0001-0001\nGigabitEthernet1/0/2 current state: UP\nHardware address: 0200-0001-0002\n",
+        "mac_table": "MAC Address VLAN ID State Port/Nickname\n0200-0002-0001 10 Learned GE1/0/1\n",
+        "arp_table": "IP Address MAC Address VLAN Interface Aging Type\n198.51.100.2 0200-0003-0001 -- GE1/0/2 1200 D\n",
+        "lldp": "LLDP neighbor-information of port 1[GigabitEthernet1/0/1]:\n  Port ID : GigabitEthernet0/0/1\n  System name : agg-hw\n  Management address : 192.0.2.2\n"
+      }
+    },
+    {
+      "device_id": "agg-hw",
+      "mgmt_ip": "192.0.2.2",
+      "vendor": "auto",
+      "commands": {
+        "config": "sysname agg-hw\n#\ninterface GigabitEthernet0/0/1\n port link-type trunk\n eth-trunk 1\n#\n",
+        "interfaces": "GigabitEthernet0/0/1 current state : UP\nHardware address is 0200-0002-0001\n",
+        "mac_table": "MAC Address VLAN/VSI Learned-From Type\n0200-0001-0001 10 GE0/0/1 dynamic\n",
+        "lldp": "Local Intf Neighbor Dev Neighbor Intf Exptime\nGE0/0/1 core-h3c GigabitEthernet1/0/1 100\n"
+      }
+    },
+    {
+      "device_id": "acc-cisco",
+      "mgmt_ip": "192.0.2.3",
+      "vendor": "auto",
+      "commands": {
+        "config": "hostname acc-cisco\n!\ninterface GigabitEthernet0/1\n ip vrf forwarding corp\n ip address 198.51.100.2 255.255.255.252\n channel-group 2 mode active\n!\n",
+        "interfaces": "GigabitEthernet0/1 is up, line protocol is up\n  Hardware is Gigabit Ethernet, address is 0200.0003.0001 (bia 0200.0003.0001)\n",
+        "mac_table": "Vlan Mac Address Type Ports\n---- ----------- -------- -----\n  10 0200.0001.0002 DYNAMIC Gi0/1\n",
+        "cdp": "-------------------------\nDevice ID: core-h3c\nIP address: 192.0.2.1\nInterface: GigabitEthernet0/1, Port ID (outgoing port): GigabitEthernet1/0/2\n"
+      }
+    }
+  ]
+}

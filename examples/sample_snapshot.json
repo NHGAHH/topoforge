@@ -1,0 +1,121 @@
+{
+  "devices": [
+    {
+      "id": "core-01",
+      "mgmt_ip": "192.0.2.1",
+      "hostname": "core-01.example.invalid",
+      "vendor": "h3c",
+      "device_type": "core",
+      "ports": [
+        {
+          "name": "Ten-GigabitEthernet1/0/1",
+          "mode": "trunk",
+          "mac": "02:00:00:00:01:01",
+          "description": "To-agg-01_XGE0/0/1"
+        },
+        {
+          "name": "GigabitEthernet1/0/2",
+          "mode": "routed",
+          "mac": "02:00:00:00:01:02",
+          "ipv4": "198.51.100.1",
+          "prefix_len": 30,
+          "vrf": "corp"
+        },
+        {
+          "name": "Bridge-Aggregation1",
+          "kind": "lag",
+          "mode": "trunk"
+        }
+      ],
+      "lag_groups": [
+        {
+          "logical_port": "Bridge-Aggregation1",
+          "member_ports": ["Ten-GigabitEthernet1/0/1"]
+        }
+      ]
+    },
+    {
+      "id": "agg-01",
+      "mgmt_ip": "192.0.2.2",
+      "hostname": "agg-01.example.invalid",
+      "vendor": "huawei",
+      "device_type": "aggregation",
+      "ports": [
+        {
+          "name": "XGigabitEthernet0/0/1",
+          "mode": "trunk",
+          "mac": "02:00:00:00:02:01"
+        },
+        {
+          "name": "GigabitEthernet0/0/2",
+          "mode": "access",
+          "mac": "02:00:00:00:02:02"
+        }
+      ]
+    },
+    {
+      "id": "fw-01",
+      "mgmt_ip": "192.0.2.3",
+      "hostname": "fw-01.example.invalid",
+      "vendor": "cisco",
+      "device_type": "firewall",
+      "ports": [
+        {
+          "name": "GigabitEthernet0/1",
+          "mode": "routed",
+          "mac": "02:00:00:00:03:01",
+          "ipv4": "198.51.100.2",
+          "prefix_len": 30,
+          "vrf": "corp"
+        }
+      ]
+    }
+  ],
+  "neighbor_entries": [
+    {
+      "local_device_id": "core-01",
+      "local_port": "XGE1/0/1",
+      "protocol": "lldp",
+      "remote_mgmt_ip": "192.0.2.2",
+      "remote_port": "XGE0/0/1"
+    },
+    {
+      "local_device_id": "agg-01",
+      "local_port": "XGE0/0/1",
+      "protocol": "lldp",
+      "remote_mgmt_ip": "192.0.2.1",
+      "remote_port": "XGE1/0/1"
+    }
+  ],
+  "mac_entries": [
+    {
+      "device_id": "core-01",
+      "port": "GE1/0/2",
+      "mac": "02:00:00:00:03:01",
+      "is_dynamic": true
+    },
+    {
+      "device_id": "agg-01",
+      "port": "GE0/0/2",
+      "mac": "02:aa:00:00:00:01",
+      "vlan": 20,
+      "is_dynamic": true
+    }
+  ],
+  "arp_entries": [
+    {
+      "device_id": "core-01",
+      "port": "GE1/0/2",
+      "ip": "198.51.100.2",
+      "mac": "02:00:00:00:03:01",
+      "vrf": "corp"
+    }
+  ],
+  "access_points": [
+    {
+      "id": "ap-01",
+      "name": "AP-Lobby-01",
+      "mac": "02:aa:00:00:00:01"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+[package]
+name = "topoforge-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "topoforge 纯无状态同步 REST API 服务（Axum + OpenAPI 3.1）"
+
+[lints]
+workspace = true
+
+[dependencies]
+topoforge-core.workspace = true
+topoforge-parsers.workspace = true
+axum.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+utoipa.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+http-body-util = "0.1"

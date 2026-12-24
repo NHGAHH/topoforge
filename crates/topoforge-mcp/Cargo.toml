@@ -1,0 +1,15 @@
+[package]
+name = "topoforge-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "面向 AI Agent 的轻量确定性 MCP Server（JSON-RPC 2.0 over stdio）"
+
+[lints]
+workspace = true
+
+[dependencies]
+topoforge-core.workspace = true
+topoforge-parsers.workspace = true
+serde.workspace = true
+serde_json.workspace = true
